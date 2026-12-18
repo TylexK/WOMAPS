@@ -838,10 +838,19 @@
       </div>
       <button class="admin-close" id="admin-close" type="button" aria-label="Cerrar">×</button>
     </div>
-    <p class="admin-security-note">La administración requiere una cuenta de Google autorizada. Los permisos se validan en Supabase y las reglas RLS bloquean cambios desde cuentas normales.</p>
-    <form class="admin-login-form" id="admin-login">
-      <button class="admin-button" type="submit">CONTINUAR CON GOOGLE</button>
-    </form>
+    <div class="admin-login-panel" id="admin-login-panel">
+      <form class="admin-login-form" id="admin-password-login">
+        <label>Usuario
+          <input type="text" name="username" autocomplete="username" placeholder="Ingresa tu usuario" required>
+        </label>
+        <label>Contraseña
+          <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button class="admin-button" type="submit">INICIAR SESIÓN ADMIN</button>
+      </form>
+      <p class="admin-login-divider">O continúa con Google</p>
+      <button class="admin-button admin-google-login" id="admin-google-login" type="button">CONTINUAR CON GOOGLE</button>
+    </div>
     <p class="admin-status" id="admin-login-status" role="status" aria-live="polite"></p>
     <p class="admin-security-note" id="admin-no-permission" hidden>Tu cuenta está conectada, pero no tiene permisos de administración.</p>
 

@@ -11,7 +11,7 @@ create table if not exists public.profiles (
 create table if not exists public.catalog_admins (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  username text not null unique check (username in ('Gonx4', 'onyx')),
+  username text not null check (username in ('Gonx4', 'onyx', 'ADMIN', 'Guniel')),
   created_at timestamptz not null default now(),
   unique (user_id, username)
 );
@@ -205,9 +205,9 @@ create policy "Users can delete their own avatar"
 -- insert into public.catalog_admins (user_id, username)
 -- select id, 'Gonx4' from auth.users
 -- where lower(email) = lower('REPLACE_WITH_GONX4_GOOGLE_EMAIL')
--- on conflict (username) do update set user_id = excluded.user_id;
+-- on conflict (user_id, username) do nothing;
 --
 -- insert into public.catalog_admins (user_id, username)
 -- select id, 'onyx' from auth.users
 -- where lower(email) = lower('REPLACE_WITH_ONYX_GOOGLE_EMAIL')
--- on conflict (username) do update set user_id = excluded.user_id;
+-- on conflict (user_id, username) do nothing;

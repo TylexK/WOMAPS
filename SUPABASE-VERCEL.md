@@ -1,23 +1,23 @@
 # Configurar GG Mapeadores en Supabase y Vercel
 
-La aplicación utiliza Google OAuth para iniciar sesión, Supabase para guardar el catálogo y las fotos, y RLS para que solo las cuentas autorizadas cambien carpetas y mapeadores. No se necesita ni se incluye una clave `service_role` en el sitio.
+La aplicación utiliza Google OAuth para el acceso general y Supabase Auth para el inicio de sesión separado del administrador `ADMIN`. Supabase también guarda el catálogo y las fotos; RLS limita los cambios a las cuentas autorizadas. No se necesita ni se incluye una clave `service_role` en el sitio.
 
 ## 1. Crear el proyecto de Supabase
 
 1. Crea un proyecto en tu propia cuenta de Supabase y guarda la contraseña del proyecto en un gestor de contraseñas.
 2. En **SQL Editor**, ejecuta el contenido de `supabase/schema.sql`.
-3. En **Authentication → Providers**, habilita Google.
+3. En **Authentication → Providers**, habilita **Google**, **Discord**, **Phone** y **Email**. Email sigue siendo necesario para autenticar la cuenta administrativa `ADMIN`.
 4. Crea un cliente OAuth en Google Cloud Console. En su URI de redirección autorizada, agrega la dirección callback que muestra Supabase, normalmente `https://<project-ref>.supabase.co/auth/v1/callback`.
 5. Copia el Client ID y Client Secret de Google en la configuración del proveedor Google de Supabase. No los agregues al código del sitio.
-6. En **Authentication → URL Configuration**, configura la URL de producción de Vercel y agrega las URL de desarrollo que necesites a la lista de redirecciones permitidas, por ejemplo `http://localhost:5173/**`.
+6. Para Discord, crea una aplicación en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications), agrega el callback exacto de Supabase en **OAuth2 → Redirects** y copia el Application ID y Client Secret en el proveedor Discord de Supabase. No uses la clave pública de Discord como Client Secret ni publiques el Client Secret.
+7. Para Phone, configura un proveedor SMS compatible (por ejemplo, Twilio) y sus credenciales en la configuración del proveedor **Phone** de Supabase. El envío de SMS puede tener costo; deja el acceso por teléfono deshabilitado hasta que el proveedor SMS esté correctamente configurado.
+8. En **Authentication → URL Configuration**, configura la URL de producción de Vercel y agrega las URL de desarrollo que necesites a la lista de redirecciones permitidas, por ejemplo `http://localhost:5173/**`.
 
-Google OAuth solo permite cuentas Google. Para usar una cuenta de GitHub, habilita también GitHub como proveedor en Supabase y en el código; una dirección de GitHub por sí sola no sirve para iniciar sesión con Google.
+El cuadro de acceso general permite Google, Discord o teléfono mediante un código SMS. El acceso telefónico requiere que Phone y el proveedor SMS estén configurados en Supabase. El panel de administración acepta los alias `ADMIN`, `AZKELINO`, `RYZV`, `GONX4` y `GUNIEL`; las contraseñas se validan con Supabase Auth y nunca se incluyen en el JavaScript.
 
 ## 2. Asignar los administradores
 
-Cada administrador debe iniciar sesión una vez con Google para que su usuario aparezca en `auth.users`. En el SQL Editor, ejecuta `supabase/assign-admins.sql`, reemplazando los valores de ejemplo por las direcciones de correo **de Google** de Gonx4 y onyx.
-
-No uses las contraseñas antiguas del formulario estático: el inicio ahora se delega a Google. Si ambos perfiles usan la misma cuenta Google, puedes asignar el mismo correo a las dos consultas; seguirá siendo una sola cuenta de inicio de sesión.
+Los usuarios de administración deben existir primero en `auth.users`. En Supabase, crea la cuenta `ryzv@womaps.com` y establece su contraseña desde Authentication; para iniciar sesión en el sitio se escribe solo `RYZV`. Para Guniel, crea o invita `guniel@w.com` en **Authentication → Users** y establece su contraseña desde Supabase. No guardes contraseñas en el repositorio. En el SQL Editor, ejecuta `supabase/assign-admins.sql` para las cuentas Google de Gonx4 y Onyx, `supabase/admin-username-login.sql` para la configuración existente de RYZV y `supabase/assign-guniel-admin.sql` para otorgar el rol a Guniel sin modificar otros administradores. El usuario antiguo de Supabase Auth no se elimina automáticamente.
 
 ## 3. Conectar Vercel
 

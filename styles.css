@@ -549,9 +549,10 @@ kbd { display: grid; place-items: center; width: 18px; height: 19px; border: 1px
 .admin-button:hover, .admin-inline-button:hover { background: rgba(173,123,255,.2); }
 .admin-button-muted { border-color: var(--line); color: var(--muted); background: transparent; }
 .admin-dialog {
-  width: min(660px, calc(100% - 28px));
+  width: min(660px, calc(100vw - 28px));
   max-height: min(90vh, 760px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   border: 1px solid #51445f;
   background: var(--surface);
@@ -560,13 +561,17 @@ kbd { display: grid; place-items: center; width: 18px; height: 19px; border: 1px
 }
 .admin-dialog::backdrop { background: rgba(8,7,10,.78); backdrop-filter: blur(3px); }
 .admin-dialog-header, .admin-session { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-dialog-header > div, .admin-session > span { min-width: 0; }
 .admin-dialog-header h2 { font-size: 30px; }
 .admin-close { width: 34px; height: 34px; font-size: 22px; }
 .admin-security-note { margin: 18px 0; padding: 11px 13px; border-left: 2px solid #d2a65f; background: rgba(210,166,95,.07); color: #c8b99e; font-size: 11px; line-height: 1.6; }
-.admin-login-form, .admin-forms form { display: grid; gap: 12px; }
-.admin-login-form { max-width: 390px; }
-.admin-login-form label, .admin-forms label { display: grid; gap: 6px; color: #c9c1d0; font-size: 11px; font-weight: 600; }
-.admin-login-form input, .admin-forms input, .admin-forms select {
+.admin-login-form, .auth-phone-form, .auth-code-form, .admin-forms form { display: grid; gap: 12px; }
+.admin-login-form, .auth-phone-form, .auth-code-form { max-width: 390px; }
+.admin-login-panel { max-width: 390px; }
+.admin-login-divider { margin: 16px 0 10px; color: var(--muted); font-size: 10px; text-align: center; }
+.admin-google-login { width: 100%; }
+.admin-login-form label, .auth-phone-form label, .auth-code-form label, .admin-forms label { display: grid; gap: 6px; color: #c9c1d0; font-size: 11px; font-weight: 600; }
+.admin-login-form input, .auth-phone-form input, .auth-code-form input, .admin-forms input, .admin-forms select {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
@@ -577,23 +582,32 @@ kbd { display: grid; place-items: center; width: 18px; height: 19px; border: 1px
   color: var(--text);
   font: 400 12px var(--font-body);
 }
-.admin-login-form input:focus, .admin-forms input:focus, .admin-forms select:focus { border-color: #8060a8; }
+.admin-login-form input:focus, .auth-phone-form input:focus, .auth-code-form input:focus, .admin-forms input:focus, .admin-forms select:focus { border-color: #8060a8; }
 .admin-status { min-height: 18px; margin: 12px 0 0; color: var(--purple-bright); font-size: 11px; }
-.admin-dashboard[hidden], .admin-login-form[hidden], .mapper-folder-admin-actions[hidden], .mapper-admin-actions[hidden], .admin-form-actions [hidden] { display: none; }
-.admin-session { margin: 18px 0 14px; color: var(--muted); font-size: 11px; }
+.admin-dashboard[hidden], .admin-login-form[hidden], .auth-phone-form[hidden], .auth-code-form[hidden], .mapper-folder-admin-actions[hidden], .mapper-admin-actions[hidden], .admin-form-actions [hidden] { display: none; }
+.admin-session { flex-wrap: wrap; margin: 18px 0 14px; color: var(--muted); font-size: 11px; }
 .admin-forms { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.admin-forms form { align-content: start; padding: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.015); }
+.admin-forms form { min-width: 0; align-content: start; padding: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.015); }
 .admin-forms h3 { margin: 0 0 2px; font: 700 18px var(--font-display); }
 .admin-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mapper-folder-admin-actions { display: flex; justify-content: flex-end; gap: 7px; padding: 0 12px 10px; }
-.mapper-admin-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 7px; }
+.mapper-folder-admin-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; padding: 0 12px 10px; }
+.mapper-admin-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; justify-content: flex-end; gap: 7px; }
 .admin-inline-button { min-height: 27px; padding: 0 8px; font-size: 9px; }
 
-@media (max-width: 560px) {
-  .admin-dialog { padding: 18px 14px; }
+@media (max-width: 640px) {
+  .admin-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px 14px;
+  }
   .admin-forms { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .admin-dialog-header h2 { font-size: 26px; }
-  .mapper-admin-actions { gap: 5px; }
+  .admin-dialog-header { align-items: flex-start; gap: 10px; }
+  .admin-dialog-header h2 { font-size: clamp(22px, 6vw, 26px); line-height: 1.1; }
+  .admin-forms form { padding: 12px; }
+  .admin-form-actions > button { max-width: 100%; white-space: normal; }
+  .admin-status { overflow-wrap: anywhere; }
+  .mapper-admin-actions, .mapper-folder-admin-actions { gap: 5px; }
   .admin-inline-button { min-height: 26px; padding-inline: 7px; font-size: 8px; }
 }
 .admin-status-error { color: #ff9a9a; }
@@ -637,6 +651,11 @@ kbd { display: grid; place-items: center; width: 18px; height: 19px; border: 1px
 .account-menu-button:hover { background: rgba(173,123,255,.1); color: var(--purple-bright); }
 .google-sign-in { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
 .google-sign-in span { font-size: 17px; }
+.auth-provider-buttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.auth-provider-buttons .admin-button { width: 100%; min-height: 40px; }
+.auth-method-divider { margin: 16px 0 10px; color: var(--muted); font-size: 10px; text-align: center; }
+.auth-code-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.auth-dialog button:disabled { cursor: wait; opacity: .6; }
 
 @media (max-width: 680px) {
   .topbar .brand { order: 1; }

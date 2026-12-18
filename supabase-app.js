@@ -3,10 +3,19 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const adminLoginEmails = new Map([
+  ["ADMIN", "admin@womaps.com"],
+  ["AZKELINO", "azkelino@admin.com"],
+  ["RYZV", "ryzv@womaps.com"],
+  ["GONX4", "gonx4@admin.com"],
+  ["GUNIEL", "guniel@w.com"],
+]);
 const mapperList = document.querySelector("#mapper-list");
 const adminDialog = document.querySelector("#catalog-admin");
 const adminDashboard = document.querySelector("#admin-dashboard");
-const adminLogin = document.querySelector("#admin-login");
+const adminLogin = document.querySelector("#admin-login-panel");
+const adminPasswordLogin = document.querySelector("#admin-password-login");
+const adminGoogleLogin = document.querySelector("#admin-google-login");
 const loginStatus = document.querySelector("#admin-login-status");
 const dashboardStatus = document.querySelector("#admin-dashboard-status");
 let currentUser = null;
@@ -41,19 +50,44 @@ function createAuthDialog() {
       </div>
       <button class="admin-close" type="button" aria-label="Cerrar">×</button>
     </div>
-    <p class="admin-security-note">Regístrate o inicia sesión de forma segura con tu cuenta de Google.</p>
-    <button class="admin-button google-sign-in" type="button">
-      <span aria-hidden="true">G</span> CONTINUAR CON GOOGLE
-    </button>
+    <p class="admin-security-note">Inicia sesión o regístrate con Google, Discord o tu número de teléfono.</p>
+    <div class="auth-provider-buttons">
+      <button class="admin-button google-sign-in" type="button">
+        <span aria-hidden="true">G</span> CONTINUAR CON GOOGLE
+      </button>
+      <button class="admin-button discord-sign-in" type="button">CONTINUAR CON DISCORD</button>
+    </div>
+    <p class="auth-method-divider">O con tu número de teléfono</p>
+    <form class="auth-phone-form">
+      <label>Número de teléfono
+        <input type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="+521234567890" required>
+      </label>
+      <button class="admin-button" type="submit">ENVIAR CÓDIGO SMS</button>
+    </form>
+    <form class="auth-code-form" hidden>
+      <label>Código de verificación
+        <input type="text" name="token" autocomplete="one-time-code" inputmode="numeric" required>
+      </label>
+      <button class="admin-button" type="submit">VERIFICAR Y ENTRAR</button>
+      <div class="auth-code-actions">
+        <button class="admin-button admin-button-muted auth-resend-code" type="button">REENVIAR CÓDIGO</button>
+        <button class="admin-button admin-button-muted auth-change-phone" type="button">CAMBIAR NÚMERO</button>
+      </div>
+    </form>
     <p class="admin-status" role="status" aria-live="polite"></p>
   `;
   document.body.append(dialog);
+  const status = dialog.querySelector(".admin-status");
+  const phoneForm = dialog.querySelector(".auth-phone-form");
+  const codeForm = dialog.querySelector(".auth-code-form");
+  let pendingPhone = "";
+
   dialog.querySelector(".admin-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
-  dialog.querySelector(".google-sign-in").addEventListener("click", async () => {
-    const status = dialog.querySelector(".admin-status");
+
+  async function signInWithOAuth(provider, providerName) {
     if (!supabase) {
       showMessage(status, "Falta conectar las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.", true);
       return;
@@ -61,22 +95,107 @@ function createAuthDialog() {
 
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: { redirectTo: window.location.href },
       });
       if (error) throw error;
     } catch (error) {
-      reportError(status, "No se pudo iniciar sesión con Google.", error);
+      reportError(status, `No se pudo iniciar sesión con ${providerName}.`, error);
+    }
+  }
+
+  async function sendPhoneCode(phone) {
+    if (!supabase) {
+      showMessage(status, "Falta conectar las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.", true);
+      return;
+    }
+
+    const normalizedPhone = phone.replace(/[\s().-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+      showMessage(status, "Ingresa el número en formato internacional, incluido el prefijo + del país.", true);
+      return;
+    }
+
+    const sendButton = phoneForm.querySelector('button[type="submit"]');
+    const resendButton = codeForm.querySelector(".auth-resend-code");
+    sendButton.disabled = true;
+    resendButton.disabled = true;
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ phone: normalizedPhone });
+      if (error) throw error;
+      pendingPhone = normalizedPhone;
+      phoneForm.hidden = true;
+      codeForm.hidden = false;
+      codeForm.querySelector('[name="token"]').focus();
+      showMessage(status, "Enviamos un código por SMS. Ingrésalo para continuar.");
+    } catch (error) {
+      console.error("No se pudo enviar el código SMS.", error);
+      if (String(error?.message || "").toLowerCase().includes("unsupported phone provider")) {
+        showMessage(status, "El acceso por teléfono está desactivado en Supabase. Configura un proveedor SMS en Authentication → Providers → Phone.", true);
+      } else {
+        showMessage(status, `No se pudo enviar el código SMS. ${error?.message || "Inténtalo de nuevo."}`, true);
+      }
+    } finally {
+      sendButton.disabled = false;
+      resendButton.disabled = false;
+    }
+  }
+
+  dialog.querySelector(".google-sign-in").addEventListener("click", () => {
+    void signInWithOAuth("google", "Google");
+  });
+  dialog.querySelector(".discord-sign-in").addEventListener("click", () => {
+    void signInWithOAuth("discord", "Discord");
+  });
+  phoneForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const phone = String(new FormData(phoneForm).get("phone") || "").trim();
+    void sendPhoneCode(phone);
+  });
+  codeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!supabase || !pendingPhone) return;
+
+    const token = String(new FormData(codeForm).get("token") || "").trim();
+    const submitButton = codeForm.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        phone: pendingPhone,
+        token,
+        type: "sms",
+      });
+      if (error) throw error;
+      dialog.close();
+    } catch (error) {
+      reportError(status, "No se pudo verificar el código SMS.", error);
+    } finally {
+      submitButton.disabled = false;
     }
   });
+  codeForm.querySelector(".auth-resend-code").addEventListener("click", () => {
+    void sendPhoneCode(pendingPhone);
+  });
+  codeForm.querySelector(".auth-change-phone").addEventListener("click", () => {
+    codeForm.reset();
+    codeForm.hidden = true;
+    phoneForm.hidden = false;
+    pendingPhone = "";
+    showMessage(status, "");
+    phoneForm.querySelector('[name="phone"]').focus();
+  });
+
   return dialog;
 }
 
 const accountDialog = createAuthDialog();
 
 function openDialog(dialog) {
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else showMessage(dialog.querySelector(".admin-status"), "Este navegador no es compatible con el acceso.", true);
+  if (typeof dialog.showModal !== "function") {
+    showMessage(dialog.querySelector(".admin-status"), "Este navegador no es compatible con el acceso.", true);
+    return;
+  }
+  if (!dialog.open) dialog.showModal();
 }
 
 function safeAvatarSource(value) {
@@ -385,19 +504,20 @@ function updateStaticCatalogueSummary() {
 function updateFolderOptions(selectedId = "") {
   const select = document.querySelector("#admin-mapper-form [name='folderId']");
   if (!select) return;
+  const folderId = selectedId || select.value;
   select.replaceChildren();
   for (const folder of catalogueFolders) {
     const option = document.createElement("option");
     option.value = folder.id;
     option.textContent = folder.name;
-    option.selected = folder.id === selectedId;
+    option.selected = folder.id === folderId;
     select.append(option);
   }
 }
 
 function updateAdminAccess() {
   if (!adminDialog) return;
-  const login = document.querySelector("#admin-login");
+  const login = adminLogin;
   const noAdmin = document.querySelector("#admin-no-permission");
   const session = document.querySelector("#admin-session");
   const openButton = document.querySelector("#admin-open");
@@ -503,6 +623,10 @@ function startMapperEdit(row) {
   const form = document.querySelector("#admin-mapper-form");
   const mapper = catalogueMappers.find((item) => item.id === row.dataset.mapperId);
   if (!mapper || !form) return;
+  adminLogin.hidden = true;
+  document.querySelector("#admin-no-permission").hidden = true;
+  adminDashboard.hidden = false;
+  openDialog(adminDialog);
   form.elements.mapperId.value = mapper.id;
   updateFolderOptions(mapper.folder_id);
   form.elements.name.value = mapper.name;
@@ -518,8 +642,10 @@ function startMapperEdit(row) {
 
 function resetMapperForm() {
   const form = document.querySelector("#admin-mapper-form");
+  const selectedFolderId = form.elements.folderId.value;
   form.reset();
   form.elements.mapperId.value = "";
+  updateFolderOptions(selectedFolderId);
   document.querySelector("#mapper-form-title").textContent = "Agregar mapeador";
   document.querySelector("#mapper-form-submit").textContent = "AGREGAR MAPEADOR";
   document.querySelector("#mapper-form-cancel").hidden = true;
@@ -565,8 +691,55 @@ async function initializeStaticCatalogue() {
 }
 
 function connectAdminInterface() {
-  if (!adminDialog || !supabase) return;
-  document.querySelector("#admin-open").addEventListener("click", () => {
+  if (!adminDialog) return;
+  adminGoogleLogin?.addEventListener("click", () => openDialog(accountDialog));
+  adminPasswordLogin?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const username = String(formData.get("username") || "").trim().toUpperCase();
+    const password = String(formData.get("password") || "");
+    const email = adminLoginEmails.get(username);
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    if (!email) {
+      showMessage(loginStatus, "Usuario o contraseña incorrectos.", true);
+      return;
+    }
+    if (!supabase) {
+      showMessage(loginStatus, "Falta conectar Supabase. Consulta .env.example y la guía de despliegue.", true);
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      showMessage(loginStatus, "Sesión iniciada. Comprobando permisos de administrador.");
+    } catch (error) {
+      console.error("No se pudo iniciar sesión como administrador.", error);
+      const authMessage = String(error?.message || "").toLowerCase();
+      if (authMessage.includes("invalid login credentials")) {
+        showMessage(loginStatus, "Usuario o contraseña incorrectos en este proyecto de Supabase.", true);
+      } else if (authMessage.includes("email not confirmed")) {
+        showMessage(loginStatus, "Confirma el correo de la cuenta RYZV antes de iniciar sesión.", true);
+      } else if (authMessage.includes("too many requests")) {
+        showMessage(loginStatus, "Demasiados intentos. Espera un momento antes de volver a iniciar sesión.", true);
+      } else {
+        showMessage(loginStatus, "No se pudo iniciar sesión. Revisa la configuración de Supabase e inténtalo de nuevo.", true);
+      }
+    } finally {
+      form.querySelector('[name="password"]').value = "";
+      submitButton.disabled = false;
+    }
+  });
+  if (!supabase) return;
+
+  document.querySelector("#admin-open").addEventListener("click", async () => {
+    if (currentUser) await refreshSession(currentUser);
     if (!currentUser) {
       adminLogin.hidden = false;
       document.querySelector("#admin-no-permission").hidden = true;
@@ -586,10 +759,6 @@ function connectAdminInterface() {
   document.querySelector("#admin-close").addEventListener("click", () => adminDialog.close());
   adminDialog.addEventListener("click", (event) => {
     if (event.target === adminDialog) adminDialog.close();
-  });
-  adminLogin.addEventListener("submit", (event) => {
-    event.preventDefault();
-    openDialog(accountDialog);
   });
   document.querySelector("#admin-logout").addEventListener("click", signOut);
   document.querySelector("#catalog-seed").addEventListener("click", async () => {
@@ -611,14 +780,15 @@ function connectAdminInterface() {
     const name = String(new FormData(form).get("name") || "").trim();
     if (!name || !currentAdminUsername) return;
     try {
-      const { error } = await supabase.from("mapper_folders").insert({
+      const { data: folder, error } = await supabase.from("mapper_folders").insert({
         name,
         kind: "mapper",
         sort_order: catalogueFolders.length,
-      });
+      }).select("id").single();
       if (error) throw error;
       form.reset();
       await loadCatalogue();
+      updateFolderOptions(folder.id);
       showMessage(dashboardStatus, "Carpeta agregada para todos los visitantes.");
     } catch (error) {
       reportError(dashboardStatus, "No se pudo agregar la carpeta.", error);
@@ -643,7 +813,7 @@ function connectAdminInterface() {
     }
     try {
       const operation = mapperId
-        ? supabase.from("mappers").update(fields).eq("id", mapperId)
+        ? supabase.from("mappers").update(fields).eq("id", mapperId).select("id").single()
         : supabase.from("mappers").insert({
           ...fields,
           sort_order: catalogueMappers.filter((mapper) => mapper.folder_id === fields.folder_id).length,
@@ -710,10 +880,6 @@ async function initializeApp() {
   if (!supabase) {
     if (adminDialog) {
       showMessage(loginStatus, "Falta configurar Supabase. Consulta .env.example y la guía de despliegue.", true);
-      adminLogin?.addEventListener("submit", (event) => {
-        event.preventDefault();
-        showMessage(loginStatus, "Conecta Supabase y habilita Google OAuth para iniciar sesión.", true);
-      });
       document.querySelector("#admin-open")?.addEventListener("click", () => {
         adminLogin.hidden = false;
         showMessage(loginStatus, "Falta configurar Supabase. Consulta .env.example y la guía de despliegue.", true);
