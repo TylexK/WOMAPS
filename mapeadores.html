@@ -847,8 +847,25 @@
           <input type="password" name="password" autocomplete="current-password" required>
         </label>
         <button class="admin-button" type="submit">INICIAR SESIÓN ADMIN</button>
+        <button class="admin-login-link" id="admin-forgot-password" type="button">¿Olvidaste tu clave?</button>
       </form>
-      <p class="admin-login-divider">O continúa con Google</p>
+      <form class="admin-login-form" id="admin-password-reset-form" hidden>
+        <label>Usuario o correo electrónico
+          <input type="text" name="account" autocomplete="username" placeholder="Usuario o correo asociado" required>
+        </label>
+        <button class="admin-button" type="submit">ENVIAR ENLACE DE RECUPERACIÓN</button>
+        <button class="admin-button admin-button-muted" id="admin-reset-cancel" type="button">VOLVER</button>
+      </form>
+      <form class="admin-login-form" id="admin-new-password-form" hidden>
+        <label>Nueva contraseña
+          <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <label>Confirmar nueva contraseña
+          <input type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required>
+        </label>
+        <button class="admin-button" type="submit">ACTUALIZAR CONTRASEÑA</button>
+      </form>
+      <p class="admin-login-divider" id="admin-login-divider">O continúa con Google</p>
       <button class="admin-button admin-google-login" id="admin-google-login" type="button">CONTINUAR CON GOOGLE</button>
     </div>
     <p class="admin-status" id="admin-login-status" role="status" aria-live="polite"></p>

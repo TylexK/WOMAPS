@@ -15,7 +15,10 @@ const adminDialog = document.querySelector("#catalog-admin");
 const adminDashboard = document.querySelector("#admin-dashboard");
 const adminLogin = document.querySelector("#admin-login-panel");
 const adminPasswordLogin = document.querySelector("#admin-password-login");
+const adminPasswordResetForm = document.querySelector("#admin-password-reset-form");
+const adminNewPasswordForm = document.querySelector("#admin-new-password-form");
 const adminGoogleLogin = document.querySelector("#admin-google-login");
+const adminLoginDivider = document.querySelector("#admin-login-divider");
 const loginStatus = document.querySelector("#admin-login-status");
 const dashboardStatus = document.querySelector("#admin-dashboard-status");
 let currentUser = null;
@@ -35,6 +38,27 @@ function showMessage(target, message, isError = false) {
 function reportError(target, prefix, error) {
   console.error(prefix, error);
   showMessage(target, `${prefix} ${error.message || "Inténtalo de nuevo."}`, true);
+}
+
+function getAdminLoginEmail(value) {
+  const account = String(value || "").trim();
+  const email = adminLoginEmails.get(account.toUpperCase()) || account.toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+}
+
+function showAdminPasswordRecoveryForm() {
+  if (!adminDialog || !adminLogin || !adminPasswordLogin || !adminPasswordResetForm || !adminNewPasswordForm) return;
+  adminLogin.hidden = false;
+  adminPasswordLogin.hidden = true;
+  adminPasswordResetForm.hidden = true;
+  adminNewPasswordForm.hidden = false;
+  adminLoginDivider.hidden = true;
+  adminGoogleLogin.hidden = true;
+  document.querySelector("#admin-no-permission").hidden = true;
+  adminDashboard.hidden = true;
+  showMessage(loginStatus, "Ingresa y confirma tu nueva contraseña.");
+  openDialog(adminDialog);
+  adminNewPasswordForm.elements.password.focus();
 }
 
 function createAuthDialog() {
@@ -736,6 +760,83 @@ function connectAdminInterface() {
       submitButton.disabled = false;
     }
   });
+  document.querySelector("#admin-forgot-password").addEventListener("click", () => {
+    adminPasswordLogin.hidden = true;
+    adminPasswordResetForm.hidden = false;
+    adminLoginDivider.hidden = true;
+    adminGoogleLogin.hidden = true;
+    adminPasswordResetForm.elements.account.value = adminPasswordLogin.elements.username.value.trim();
+    showMessage(loginStatus, "");
+    adminPasswordResetForm.elements.account.focus();
+  });
+  document.querySelector("#admin-reset-cancel").addEventListener("click", () => {
+    adminPasswordResetForm.reset();
+    adminPasswordResetForm.hidden = true;
+    adminPasswordLogin.hidden = false;
+    adminLoginDivider.hidden = false;
+    adminGoogleLogin.hidden = false;
+    showMessage(loginStatus, "");
+  });
+  adminPasswordResetForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const email = getAdminLoginEmail(new FormData(form).get("account"));
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (!email) {
+      showMessage(loginStatus, "Ingresa un usuario de administrador o un correo válido.", true);
+      return;
+    }
+    if (!supabase) {
+      showMessage(loginStatus, "Falta conectar Supabase. Consulta .env.example y la guía de despliegue.", true);
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: new URL("/mapeadores.html", window.location.origin).href,
+      });
+      if (error) throw error;
+      form.reset();
+      showMessage(loginStatus, "Si la cuenta existe, recibirás un enlace para restablecer la contraseña.");
+    } catch (error) {
+      reportError(loginStatus, "No se pudo enviar el enlace de recuperación.", error);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+  adminNewPasswordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const password = String(formData.get("password") || "");
+    const confirmation = String(formData.get("confirmPassword") || "");
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (password !== confirmation) {
+      showMessage(loginStatus, "Las contraseñas no coinciden.", true);
+      return;
+    }
+    if (!supabase) {
+      showMessage(loginStatus, "Falta conectar Supabase. Consulta .env.example y la guía de despliegue.", true);
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      form.reset();
+      form.hidden = true;
+      adminPasswordLogin.hidden = false;
+      adminLoginDivider.hidden = false;
+      adminGoogleLogin.hidden = false;
+      showMessage(loginStatus, "Contraseña actualizada correctamente.");
+    } catch (error) {
+      reportError(loginStatus, "No se pudo actualizar la contraseña.", error);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
   if (!supabase) return;
 
   document.querySelector("#admin-open").addEventListener("click", async () => {
@@ -893,8 +994,15 @@ async function initializeApp() {
   const { data, error } = await supabase.auth.getSession();
   if (error) console.error("No se pudo recuperar la sesión.", error);
   await refreshSession(data?.session?.user || null);
-  supabase.auth.onAuthStateChange((_event, session) => {
-    window.setTimeout(() => refreshSession(session?.user || null), 0);
+  if (window.location.hash.includes("type=recovery")) showAdminPasswordRecoveryForm();
+  supabase.auth.onAuthStateChange((event, session) => {
+    window.setTimeout(() => {
+      if (event === "PASSWORD_RECOVERY") {
+        showAdminPasswordRecoveryForm();
+        return;
+      }
+      refreshSession(session?.user || null);
+    }, 0);
   });
 }
 

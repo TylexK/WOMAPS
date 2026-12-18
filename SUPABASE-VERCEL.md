@@ -11,9 +11,11 @@ La aplicación utiliza Google OAuth para el acceso general y Supabase Auth para 
 5. Copia el Client ID y Client Secret de Google en la configuración del proveedor Google de Supabase. No los agregues al código del sitio.
 6. Para Discord, crea una aplicación en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications), agrega el callback exacto de Supabase en **OAuth2 → Redirects** y copia el Application ID y Client Secret en el proveedor Discord de Supabase. No uses la clave pública de Discord como Client Secret ni publiques el Client Secret.
 7. Para Phone, configura un proveedor SMS compatible (por ejemplo, Twilio) y sus credenciales en la configuración del proveedor **Phone** de Supabase. El envío de SMS puede tener costo; deja el acceso por teléfono deshabilitado hasta que el proveedor SMS esté correctamente configurado.
-8. En **Authentication → URL Configuration**, configura la URL de producción de Vercel y agrega las URL de desarrollo que necesites a la lista de redirecciones permitidas, por ejemplo `http://localhost:5173/**`.
+8. En **Authentication → URL Configuration**, configura la URL de producción de Vercel y agrega `https://womapsy.vercel.app/mapeadores.html` a la lista de redirecciones permitidas para recuperar contraseñas. Agrega también las URL de desarrollo que necesites, por ejemplo `http://localhost:5173/**`.
 
 El cuadro de acceso general permite Google, Discord o teléfono mediante un código SMS. El acceso telefónico requiere que Phone y el proveedor SMS estén configurados en Supabase. El panel de administración acepta los alias `ADMIN`, `AZKELINO`, `RYZV`, `GONX4` y `GUNIEL`; las contraseñas se validan con Supabase Auth y nunca se incluyen en el JavaScript.
+
+En el acceso de administración, **¿Olvidaste tu clave?** envía un enlace de recuperación al correo asociado a la cuenta. El enlace regresa a `mapeadores.html`, donde se establece una nueva contraseña (mínimo 8 caracteres).
 
 ## 2. Asignar los administradores
 
